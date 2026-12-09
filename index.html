@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Páginas Moradas · Parciales y apuntes</title>
+<style>
+:root{--bg:#f6f2fa;--ink:#24112f;--mor:#5b1f8a;--mor2:#8e44c4;--card:#fff;--line:#d9cce6;--ok:#1f7a4d;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#1a0f24;--ink:#f3ebfa;--mor:#b57be6;--mor2:#8e44c4;--card:#27193a;--line:#4a3563}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Georgia,"Times New Roman",serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:2.1rem;line-height:1.15;margin:0 0 6px}
+h2{font-size:1.3rem;margin:36px 0 12px}
+p.sub{margin:0 0 24px;opacity:.8}
+.big{display:grid;gap:14px}
+.big a{display:block;text-decoration:none;color:#fff;background:var(--mor);padding:26px 22px;border-radius:14px;font-size:1.4rem;font-weight:700}
+.big a small{display:block;font-weight:400;font-size:.95rem;opacity:.9;margin-top:4px}
+.big a.alt{background:var(--mor2)}
+.big a:hover,.big a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input,select,button{font:inherit}
+input[type=text],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=file]{width:100%;padding:10px;border:2px dashed var(--line);border-radius:8px}
+.tipo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tipo button{padding:12px;border:2px solid var(--mor);background:transparent;color:var(--mor);border-radius:10px;font-weight:700;cursor:pointer}
+.tipo button[aria-pressed=true]{background:var(--mor);color:#fff}
+.btn{padding:12px 18px;border:0;border-radius:10px;background:var(--mor);color:#fff;font-weight:700;cursor:pointer;margin-top:14px}
+.btn.sec{background:transparent;color:var(--mor);border:2px solid var(--mor);margin:0}
+.btn:disabled{opacity:.5;cursor:wait}
+#msg{margin-top:12px;font-weight:700}
+.ok{color:var(--ok)}.err{color:var(--err)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.row .nm{flex:1 1 220px;word-break:break-all}
+.row .nm small{display:block;opacity:.7}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button,.acts a{padding:7px 10px;font-size:.9rem;border-radius:8px;border:1px solid var(--mor);background:transparent;color:var(--mor);cursor:pointer;text-decoration:none}
+footer{margin-top:40px;text-align:center;font-size:.9rem;opacity:.7}
+footer button{background:none;border:0;color:var(--mor);text-decoration:underline;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Parciales y apuntes</h1>
+<p class="sub">Todo lo que juntamos entre compañeros, en un solo lugar.</p>
+
+<div class="big">
+  <a id="lnkParciales" href="#" target="_blank" rel="noopener">Modelos de parcial<small>Fotos de parciales de años anteriores, por materia</small></a>
+  <a id="lnkApuntes" class="alt" href="#" target="_blank" rel="noopener">Apuntes<small>Apuntes donados por otros alumnos</small></a>
+</div>
+
+<h2>Subí lo que tengas</h2>
+<div class="card">
+  <div class="tipo" role="group" aria-label="Qué vas a subir">
+    <button type="button" id="tParcial" aria-pressed="true">Modelo de parcial</button>
+    <button type="button" id="tApunte" aria-pressed="false">Apunte</button>
+  </div>
+  <label for="materia">Materia</label>
+  <input type="text" id="materia" placeholder="Ej: Análisis Matemático 3" maxlength="80">
+  <label for="archivos">Archivos (fotos, PDF, lo que tengas)</label>
+  <input type="file" id="archivos" multiple>
+  <button class="btn" id="subir">Subir</button>
+  <div id="msg" role="status"></div>
+</div>
+
+<section id="admin" hidden>
+  <h2>Panel de administración</h2>
+  <div class="card">
+    <div class="tipo">
+      <button type="button" id="fParcial" aria-pressed="true">Modelos de parcial</button>
+      <button type="button" id="fApunte" aria-pressed="false">Apuntes</button>
+    </div>
+    <div id="lista" style="margin-top:10px"></div>
+    <div id="amsg" role="status" style="margin-top:10px;font-weight:700"></div>
+  </div>
+</section>
+
+<footer>
+  <span id="quien"></span>
+  <button id="login">Acceso Franja Morada</button>
+  <button id="logout" hidden>Salir</button>
+</footer>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script>
+/* ============ CONFIGURACIÓN: completá estos datos ============ */
+const LINK_PARCIALES = "PEGAR_LINK_DRIVE_PARCIALES";
+const LINK_APUNTES   = "PEGAR_LINK_DRIVE_APUNTES";
+// ID de cada carpeta de Drive (lo que va después de /folders/ en el link)
+const CARPETA_PARCIALES = "ID_CARPETA_PARCIALES";
+const CARPETA_APUNTES   = "ID_CARPETA_APUNTES";
+// Datos del proyecto Firebase (Configuración del proyecto > Tus apps > Web)
+const firebaseConfig = {
+  apiKey:"", authDomain:"", projectId:"", storageBucket:"", messagingSenderId:"", appId:""
+};
+// Mails de administradores (también deben estar en las reglas de Firebase)
+const ADMINS = ["tu-mail@gmail.com","companero@gmail.com"];
+/* ============================================================== */
+
+document.getElementById("lnkParciales").href = LINK_PARCIALES;
+document.getElementById("lnkApuntes").href = LINK_APUNTES;
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore(), st = firebase.storage();
+const $ = id => document.getElementById(id);
+let tipo = "parcial", filtro = "parcial", driveToken = null, user = null;
+
+function toggle(a, b, setter, val){
+  a.setAttribute("aria-pressed","true"); b.setAttribute("aria-pressed","false"); setter(val);
+}
+$("tParcial").onclick = () => toggle($("tParcial"),$("tApunte"),v=>tipo=v,"parcial");
+$("tApunte").onclick  = () => toggle($("tApunte"),$("tParcial"),v=>tipo=v,"apunte");
+$("fParcial").onclick = () => { toggle($("fParcial"),$("fApunte"),v=>filtro=v,"parcial"); cargar(); };
+$("fApunte").onclick  = () => { toggle($("fApunte"),$("fParcial"),v=>filtro=v,"apunte"); cargar(); };
+
+function msg(el, texto, cls){ el.textContent = texto; el.className = cls || ""; }
+const limpio = s => s.replace(/[^\w.\-]+/g,"_");
+
+/* ---------- Subida pública ---------- */
+$("subir").onclick = async () => {
+  const materia = $("materia").value.trim();
+  const files = [...$("archivos").files];
+  if(!materia) return msg($("msg"),"Escribí el nombre de la materia.","err");
+  if(!files.length) return msg($("msg"),"Elegí al menos un archivo.","err");
+  $("subir").disabled = true;
+  try{
+    let n = 0;
+    for(const f of files){
+      msg($("msg"),`Subiendo ${++n} de ${files.length}…`);
+      const ruta = `subidas/${tipo}/${Date.now()}_${limpio(f.name)}`;
+      await st.ref(ruta).put(f);
+      await db.collection("subidas").add({
+        tipo, materia, nombre:f.name, ruta, mime:f.type||"", tamano:f.size,
+        fecha:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    msg($("msg"),"¡Listo! Gracias por aportar.","ok");
+    $("archivos").value = "";
+  }catch(e){ msg($("msg"),"No se pudo subir: "+e.message,"err"); }
+  $("subir").disabled = false;
+};
+
+/* ---------- Acceso admin ---------- */
+$("login").onclick = async () => {
+  const p = new firebase.auth.GoogleAuthProvider();
+  p.addScope("https://www.googleapis.com/auth/drive");
+  try{
+    const r = await auth.signInWithPopup(p);
+    driveToken = r.credential.accessToken;
+  }catch(e){ alert("No se pudo iniciar sesión: "+e.message); }
+};
+$("logout").onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(u => {
+  user = u;
+  const admin = u && ADMINS.includes(u.email);
+  $("admin").hidden = !admin;
+  $("login").hidden = !!u; $("logout").hidden = !u;
+  $("quien").textContent = u ? (admin ? u.email+" · " : u.email+" no es administrador · ") : "";
+  if(admin) cargar();
+});
+
+/* ---------- Panel ---------- */
+async function cargar(){
+  const cont = $("lista"); cont.textContent = "Cargando…";
+  try{
+    const snap = await db.collection("subidas").where("tipo","==",filtro).orderBy("fecha","desc").get();
+    cont.textContent = "";
+    if(snap.empty){ cont.textContent = "No hay archivos pendientes en esta categoría."; return; }
+    snap.forEach(d => {
+      const x = d.data();
+      const row = document.createElement("div"); row.className = "row";
+      const nm = document.createElement("div"); nm.className = "nm";
+      nm.textContent = x.nombre;
+      const sm = document.createElement("small");
+      sm.textContent = `${x.materia} · ${(x.tamano/1048576).toFixed(2)} MB`;
+      nm.appendChild(sm);
+      const acts = document.createElement("div"); acts.className = "acts";
+      const ver = document.createElement("a"); ver.textContent = "Ver / descargar";
+      ver.target = "_blank"; ver.rel = "noopener";
+      st.ref(x.ruta).getDownloadURL().then(u => ver.href = u);
+      const dr = document.createElement("button"); dr.textContent = "Pasar al Drive";
+      dr.onclick = () => aDrive(d.id, x, dr);
+      const el = document.createElement("button"); el.textContent = "Eliminar";
+      el.onclick = async () => { if(confirm("¿Eliminar este archivo sin pasarlo al Drive?")){ await borrar(d.id,x); cargar(); } };
+      acts.append(ver, dr, el); row.append(nm, acts); cont.appendChild(row);
+    });
+  }catch(e){ msg($("amsg"),"Error: "+e.message,"err"); cont.textContent = ""; }
+}
+
+async function borrar(id, x){
+  try{ await st.ref(x.ruta).delete(); }catch(e){}
+  await db.collection("subidas").doc(id).delete();
+}
+
+async function aDrive(id, x, btn){
+  if(!driveToken) return msg($("amsg"),"Volvé a iniciar sesión para dar permiso de Drive.","err");
+  btn.disabled = true; msg($("amsg"),"Pasando al Drive…");
+  try{
+    const url = await st.ref(x.ruta).getDownloadURL();
+    const blob = await (await fetch(url)).blob();
+    const meta = { name:`${x.materia} - ${x.nombre}`, parents:[x.tipo==="parcial"?CARPETA_PARCIALES:CARPETA_APUNTES] };
+    const fd = new FormData();
+    fd.append("metadata", new Blob([JSON.stringify(meta)],{type:"application/json"}));
+    fd.append("file", blob);
+    const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true",
+      {method:"POST", headers:{Authorization:"Bearer "+driveToken}, body:fd});
+    if(!r.ok) throw new Error("Drive respondió "+r.status);
+    await borrar(id, x);
+    msg($("amsg"),"Subido al Drive y eliminado del repositorio.","ok");
+    cargar();
+  }catch(e){ msg($("amsg"),"No se pudo pasar al Drive: "+e.message+". Podés descargarlo y subirlo a mano.","err"); btn.disabled = false; }
+}
+</script>
+</body>
+  </html>
+  
