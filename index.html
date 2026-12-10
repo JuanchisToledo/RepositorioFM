@@ -96,9 +96,27 @@ const LINK_APUNTES   = "https://drive.google.com/drive/folders/19elMAtd8WzIDTcQj
 const CARPETA_PARCIALES = "ID_CARPETA_PARCIALES";
 const CARPETA_APUNTES   = "ID_CARPETA_APUNTES";
 // Datos del proyecto Firebase (Configuración del proyecto > Tus apps > Web)
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey:"", authDomain:"", projectId:"", storageBucket:"", messagingSenderId:"", appId:""
+  apiKey: "AIzaSyB6TaWm1htSiMfZInUQ42bNJPRAPevCRFE",
+  authDomain: "paginasmoradas.firebaseapp.com",
+  projectId: "paginasmoradas",
+  storageBucket: "paginasmoradas.firebasestorage.app",
+  messagingSenderId: "873953918696",
+  appId: "1:873953918696:web:8edf1c1c1516712b8c135d",
+  measurementId: "G-WVJFDGQV0V"
 };
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 // Mails de administradores (también deben estar en las reglas de Firebase)
 const ADMINS = ["tu-mail@gmail.com","companero@gmail.com"];
 /* ============================================================== */
