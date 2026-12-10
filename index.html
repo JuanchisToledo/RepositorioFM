@@ -36,6 +36,8 @@ input[type=file]{width:100%;padding:10px;border:2px dashed var(--line);border-ra
 .row .nm small{display:block;opacity:.7}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .acts button,.acts a{padding:7px 10px;font-size:.9rem;border-radius:8px;border:1px solid var(--mor);background:transparent;color:var(--mor);cursor:pointer;text-decoration:none}
+.it{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);word-break:break-all}
+.it button{border:1px solid var(--err);color:var(--err);background:transparent;border-radius:8px;padding:4px 10px;cursor:pointer}
 footer{margin-top:40px;text-align:center;font-size:.9rem;opacity:.7}
 footer button{background:none;border:0;color:var(--mor);text-decoration:underline;cursor:pointer}
 [hidden]{display:none!important}
@@ -60,67 +62,98 @@ footer button{background:none;border:0;color:var(--mor);text-decoration:underlin
   <label for="materia">Materia</label>
   <input type="text" id="materia" placeholder="Ej: Análisis Matemático 3" maxlength="80">
   <label for="archivos">Archivos (fotos, PDF, lo que tengas)</label>
-  <input type="file" id="archivos" multiple>
+  <input type="file" id="archivos" multiple hidden>
+  <button type="button" class="btn sec" id="agregar" style="width:100%">+ Agregar archivos</button>
+  <div id="sel"></div>
+  <small id="lim" style="display:block;margin-top:8px;opacity:.75">Hasta 10 archivos por vez, 20 MB cada uno (fotos, PDF, Word, PowerPoint, texto o ZIP).</small>
+  <input type="text" id="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
   <button class="btn" id="subir">Subir</button>
   <div id="msg" role="status"></div>
 </div>
 
 </main>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script>
-/* ============ CONFIGURACIÓN: completá estos datos ============ */
+/* ============ CONFIGURACIÓN ============ */
 const LINK_PARCIALES = "https://drive.google.com/drive/folders/0B8lcYRCbjzn7SDVoT1BNV1QxZU0?resourcekey=0-RFy4FtP_eDxe26N5Z6eWuQ";
 const LINK_APUNTES   = "https://drive.google.com/drive/folders/19elMAtd8WzIDTcQjNj05NXzAbX3A7pqO";
-// Datos del proyecto Firebase (Configuración del proyecto > Tus apps > Web)
-const firebaseConfig = {
-  apiKey:"AIzaSyB6TaWm1htSiMfZInUQ42bNJPRAPevCRFE", authDomain:"paginasmoradas.firebaseapp.com", projectId:"paginasmoradas", storageBucket:"paginasmoradas.firebasestorage.app", messagingSenderId:"873953918696", appId:"1:873953918696:web:5cc5a9659075c67c8c135d"
-};
-/* ============================================================== */
+const URL_SCRIPT = "PEGAR_URL_DE_APPS_SCRIPT"; // termina en /exec
+/* ======================================= */
 
-document.getElementById("lnkParciales").href = LINK_PARCIALES;
-document.getElementById("lnkApuntes").href = LINK_APUNTES;
-
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore(), st = firebase.storage();
 const $ = id => document.getElementById(id);
+$("lnkParciales").href = LINK_PARCIALES;
+$("lnkApuntes").href = LINK_APUNTES;
 let tipo = "parcial";
+function toggle(a,b,val){ a.setAttribute("aria-pressed","true"); b.setAttribute("aria-pressed","false"); tipo=val; }
+$("tParcial").onclick = () => toggle($("tParcial"),$("tApunte"),"parcial");
+$("tApunte").onclick  = () => toggle($("tApunte"),$("tParcial"),"apunte");
+function msg(el,t,c){ el.textContent = t; el.className = c||""; }
 
-function toggle(a, b, setter, val){
-  a.setAttribute("aria-pressed","true"); b.setAttribute("aria-pressed","false"); setter(val);
+const MAX_ARCHIVOS = 10, MAX_MB = 20, MAX_TOTAL_MB = 60, MAX_POR_HORA = 25;
+const EXT = ["jpg","jpeg","png","webp","heic","gif","pdf","doc","docx","ppt","pptx","txt","zip"];
+let cola = [];
+
+function permitido(f){ return EXT.includes(f.name.split(".").pop().toLowerCase()); }
+function dibujar(){
+  const c = $("sel"); c.textContent = "";
+  cola.forEach((f,i) => {
+    const d = document.createElement("div"); d.className = "it";
+    const t = document.createElement("span"); t.textContent = `${f.name} (${(f.size/1048576).toFixed(1)} MB)`;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Quitar";
+    b.onclick = () => { cola.splice(i,1); dibujar(); };
+    d.append(t,b); c.appendChild(d);
+  });
 }
-$("tParcial").onclick = () => toggle($("tParcial"),$("tApunte"),v=>tipo=v,"parcial");
-$("tApunte").onclick  = () => toggle($("tApunte"),$("tParcial"),v=>tipo=v,"apunte");
+$("agregar").onclick = () => $("archivos").click();
+$("archivos").onchange = () => {
+  const nuevos = [...$("archivos").files]; $("archivos").value = "";
+  const rech = [];
+  for(const f of nuevos){
+    if(!permitido(f)) rech.push(f.name+" (formato no permitido)");
+    else if(f.size > MAX_MB*1048576) rech.push(f.name+" (pesa más de "+MAX_MB+" MB)");
+    else if(cola.length >= MAX_ARCHIVOS) rech.push(f.name+" (máximo "+MAX_ARCHIVOS+" por vez)");
+    else if(cola.some(x => x.name===f.name && x.size===f.size)) continue;
+    else cola.push(f);
+  }
+  dibujar();
+  msg($("msg"), rech.length ? "No se agregaron: "+rech.join(", ") : "", "err");
+};
 
-function msg(el, texto, cls){ el.textContent = texto; el.className = cls || ""; }
-const limpio = s => s.replace(/[^\w.\-]+/g,"_");
+function usosHora(){
+  try{ const a = JSON.parse(localStorage.getItem("subidas")||"[]").filter(t => Date.now()-t < 3600000); return a; }catch(e){ return []; }
+}
+const aBase64 = f => new Promise((ok,no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(",")[1]);
+  r.onerror = () => no(new Error("No se pudo leer el archivo"));
+  r.readAsDataURL(f);
+});
 
-/* ---------- Subida pública ---------- */
 $("subir").onclick = async () => {
   const materia = $("materia").value.trim();
-  const files = [...$("archivos").files];
+  if($("web").value) return;
   if(!materia) return msg($("msg"),"Escribí el nombre de la materia.","err");
-  if(!files.length) return msg($("msg"),"Elegí al menos un archivo.","err");
+  if(!cola.length) return msg($("msg"),"Agregá al menos un archivo.","err");
+  if(cola.reduce((s,f)=>s+f.size,0) > MAX_TOTAL_MB*1048576) return msg($("msg"),"El total supera los "+MAX_TOTAL_MB+" MB. Subí en dos tandas.","err");
+  let usos = usosHora();
+  if(usos.length + cola.length > MAX_POR_HORA) return msg($("msg"),"Subiste muchos archivos en poco tiempo. Probá de nuevo más tarde.","err");
   $("subir").disabled = true;
-  try{
-    let n = 0;
-    for(const f of files){
-      msg($("msg"),`Subiendo ${++n} de ${files.length}…`);
-      const ruta = `subidas/${tipo}/${Date.now()}_${limpio(f.name)}`;
-      await st.ref(ruta).put(f);
-      await db.collection("subidas").add({
-        tipo, materia, nombre:f.name, ruta, mime:f.type||"", tamano:f.size,
-        fecha:firebase.firestore.FieldValue.serverTimestamp()
-      });
-    }
-    msg($("msg"),"¡Listo! Gracias por aportar.","ok");
-    $("archivos").value = "";
-  }catch(e){ msg($("msg"),"No se pudo subir: "+e.message,"err"); }
+  let n = 0, fallo = [];
+  for(const f of [...cola]){
+    msg($("msg"),`Subiendo ${++n} de ${cola.length + n - 1}…`);
+    try{
+      const body = JSON.stringify({tipo, materia:materia.slice(0,80), nombre:f.name, mime:f.type, datos: await aBase64(f)});
+      const r = await fetch(URL_SCRIPT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body});
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.error||"Error del servidor");
+      usos.push(Date.now()); localStorage.setItem("subidas",JSON.stringify(usos));
+      cola.splice(cola.indexOf(f),1); dibujar();
+    }catch(e){ fallo.push(f.name+": "+e.message); if(/muchas|límite/i.test(e.message)) break; }
+  }
+  if(fallo.length) msg($("msg"),"No se pudo subir: "+fallo.join(" · "),"err");
+  else msg($("msg"),"¡Listo! Gracias por aportar.","ok");
   $("subir").disabled = false;
 };
-
 </script>
 </body>
 </html>
